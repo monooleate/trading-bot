@@ -36,4 +36,4 @@
 
 ### Élő állapot
 
-A B82 + B84 a user jóváhagyásával (2026-12-04) a `main`-re ment (`1502abd`) → CI ✅ + Deploy ✅. Utána, szintén user-jóváhagyással: a box `.env`-be `RECORD_MM_REWARD=true` (mentés `.env.bak-2026-12-04-b82`), `docker compose up -d --no-deps --force-recreate workers`; az első tick 20 piacot vett fel (`universeAt` 2026-12-04 20:04 UTC). Knob-írás nincs.
+A B82 + B84 a user jóváhagyásával (2026-12-04) a `main`-re ment (`1502abd`) → CI ✅ + Deploy ✅. Utána, szintén user-jóváhagyással: a box `.env`-be `RECORD_MM_REWARD=true` (mentés `/opt/edgecalc-backups/.env.bak-2026-12-04-b82`), `docker compose up -d --no-deps --force-recreate workers`; az első tick 20 piacot vett fel (`universeAt` 2026-12-04 20:04 UTC). Knob-írás nincs.
