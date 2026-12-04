@@ -32,8 +32,8 @@
 - Új pure adapter [`packages/core/src/polymarket-data-v2.mts`](../../packages/core/src/polymarket-data-v2.mts) + [teszt](../../packages/core/src/polymarket-data-v2.test.mts) (envelope, `data: null`, v1-hibatest negatív kontroll, aliasok).
 - Átírva: `signal-combiner.mts` (csupasz v2 feed), `orderflow-analysis.mts` (`/v2/tokens` → `condition` → token-szűrés), `polymarket-redeem.mts` (`status=REDEEMABLE`), `apex-wallets.mts` (`dataGet` kibontva, `sortBy` el), `apex_wallet_profiler.py` (`/v2`, `time_period`, `v2_rows`), `polymarket_trade.py` (`/v2/value`).
 - Kapu: `tsc` exit 0 · **63/63** teszt · build zöld. Élő füstteszt a v2 ellen mind a hat útvonalon adatot ad.
-- Nyitott: mióta adott 410-et a v1 a boxon (logok) → a combiner apex-jele addig `null` volt (nem hamis jel).
+- Kiesés-ablak (élőben, `signal-combiner-v3`): utolsó nem-null apex 2026-11-02 22:14 UTC, újra 2026-12-04 19:26 UTC (deploy után) → ~32 nap, 1 121 kiértékelés apex nélkül; a combiner újranormált, hamis jel nem volt.
 
 ### Élő állapot
 
-A B82 + B84 a user jóváhagyásával (2026-12-04) a `main`-re ment → CI + deploy a boxra. Knob-írás nincs, a box `.env` érintetlen: a B82 recorder OFF marad, amíg az operátor be nem állítja (`RECORD_MM_REWARD=true` + konténer-újralétrehozás). A B84 a deploy után azonnal él (API route-ok).
+A B82 + B84 a user jóváhagyásával (2026-12-04) a `main`-re ment (`1502abd`) → CI ✅ + Deploy ✅. Utána, szintén user-jóváhagyással: a box `.env`-be `RECORD_MM_REWARD=true` (mentés `.env.bak-2026-12-04-b82`), `docker compose up -d --no-deps --force-recreate workers`; az első tick 20 piacot vett fel (`universeAt` 2026-12-04 20:04 UTC). Knob-írás nincs.
