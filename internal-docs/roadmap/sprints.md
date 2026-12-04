@@ -36,6 +36,7 @@
 | 5 | **HL + crypto up-or-down directional halt** | `directionalHalt`=1 marad (measure-only); a crypto csak a threshold-ágon nyithat. | B74 |
 | 6 | **Napi drift-ellenőrzés** | A 20 élő override a referencia (CLAUDE.md). ⚠ A boxon a `TELEGRAM_BOT_TOKEN` üres volt (2026-09-28) → az alert-ek elnyelődnek, a monitorozás a napi drift-check. | CLAUDE.md |
 | 7 | **Likviditási-jutalom árnyék-árjegyzés** (2026-12-04) | A recorder kész (`RECORD_MM_REWARD`, default OFF) — az operátor kapcsolja a box `.env`-ben, utána ≥ 14 nap gyűjtés; verdikt a [`eval-mm-reward.ts`](../../scripts/eval-mm-reward.ts)-ből az előregisztrált szabály szerint. | B82 |
+| 8 | **Lassú carry F-Arb historikus backtest** (2026-12-04) | Előregisztrált szabály (BTC/ETH, ≥ 14 nap tartás, 0,40% kör, 1,5× tőke) a Binance 2020– és a HL 2023– funding-előzményén; PROMISING után a paper F-Arb átállítása (B85b). | B85 |
 
 **Bot-szándék:** crypto fut (csak threshold) · weather measure-only · HL measure-only · F-Arb fut · sports **manuálisan leállítva** B37-ig.
 
@@ -1237,6 +1238,33 @@ A 2026-09-03 teljes audit (5 bot + infra + security) implementált fixei: [chang
 - **Kész (2026-12-04):** közös pure adapter [`packages/core/src/polymarket-data-v2.mts`](../../packages/core/src/polymarket-data-v2.mts) (`DATA_API_V2`, envelope-kibontás, a v1 camelCase nevek aliasként a v2 mezők mellett: `proxyWallet`, `conditionId`, `asset`, `cashAmount`, `size`/`avgPrice`/`curPrice`) + teszt. Átírva mind a 6 hívóhely: a combiner a csupasz v2 feedet olvassa (újabb elöl); az orderflow `/v2/tokens` → `condition` → a token sorai (a v2-ben nincs token-szűrő); a redeem `status=REDEEMABLE&filter_amount=0.01` (a v2 alapból csak `OPEN`); az apex-wallets `dataGet` kibontva; a Python profiler `/v2/leaderboard?time_period=` + `v2_rows`; a `polymarket_trade.py` `/v2/value` `data.value`. Élő füstteszt: feed 500 sor, token → condition egyezik, redeemable pozíciók, activity (`TRADE`, `REDEEM`, …), Python leaderboard/trades/activity mind ad adatot.
 - **A kiesés ablaka (élőben mérve, `blob_kv` / `signal-combiner-v3`, 3 410 bejegyzés):** az utolsó nem-null `apex_consensus` **2026-11-02 22:14 UTC**, a következő a deploy után **2026-12-04 19:26 UTC** → ~32 nap, **1 121** combiner-kiértékelés apex-jel nélkül (2026-11-03 → 12-03 naponta 0 ok). A combiner a `null` jelet kidobja és a többi súlyt újranormálja: hamis jel nem volt, csak eggyel kevesebb bemenet. A crypto bot paper módban fut.
 - **Következmény az elemzésekre:** a 2026-11-03 → 2026-12-04 közti crypto ledger-sorok és a per-signal IC/kalibráció ebben az ablakban apex nélküli combinert mértek — ablakon átívelő összevetésnél ezt külön kell kezelni. A sorok megjelölése (DB-írás) nem történt meg.
+
+### B85 — Lassú carry F-Arb: historikus funding-backtest, előregisztrálva 🟡 FOLYAMATBAN (2026-12-04)
+
+- **Miért:** az F-Arb paper (2026-09-03 → 11-22) 29 zárt pozícióján a funding összesen **+$0,25**, a bankroll **$200 → $192,98**: átlag ~19 óra tartás mellett a ~0,29%-os körös díj megeszi a carry-t (BTC ~11%/év fundingnál a díj ~10 nap tartás alatt térül meg), és 24/29 pozíció altcoin negatív-funding volt. A kérdés: egy **lassú**, csak BTC/ETH, minimum-tartásos carry nyer-e a díjak, a tőkeköltség és a funding-előjelváltás után? A funding-előzmény nyilvános → a választ nem kell forward-loggal kivárni.
+- **Előregisztráció (2026-12-04, a backtest első futása ELŐTT rögzítve, a paraméterek nem hangolhatók; egy új paraméterkészlet új próba = `B85-n`, a próbák száma naplózandó):**
+
+<details><summary>A döntési szabály</summary>
+
+- **Eszközök:** BTC, ETH, egyenlő súllyal (portfólió = a két eszköz napi hozamának átlaga).
+- **A helyszín (hosszú előzmény):** Binance USDT-M perp short + Binance spot long; funding a `fapi/v1/fundingRate` 8 órás eseményei; ablak **2020-01-01 → 2026-12-01** (UTC, kizárólagos vég).
+- **B helyszín (az élő út):** Hyperliquid perp short + Binance spot long; funding a HL `fundingHistory` órás eseményei; ablak **2023-06-01** (vagy az első teljes UTC hónap, amelyre van HL adat, ha az későbbi) **→ 2026-12-01**.
+- **Döntés:** naponta 00:00 UTC-kor, csak a döntés ELŐTTI eseményekből (nincs előretekintés). A pozíció a döntés utáni eseményeket kapja: short perp → `+ráta × N` eseményenként (negatív rátánál fizet).
+- **Belépés** (ha nincs pozíció): a trailing 7 napos funding-összeg × 2 (= a várt carry a 14 napos minimum tartásra) **≥ 2 × a körös költség**.
+- **Kilépés:** legalább 14 nap tartás után, ha a trailing 3 napos funding-összeg **< 0**. Más kilépés nincs (kivéve likvidáció).
+- **Költség:** oldalanként **0,20%** a névértékre (spot taker 0,10% + perp taker ~0,05% + ~0,05% bázis/csúszás) → **0,40% kör**; ugyanez B-n (HL taker 0,045% + spot 0,10% + csúszás).
+- **Tőke:** eszközönként N spot + N/2 perp-fedezet (2×) = **1,5 N**, akkor is, ha nincs pozíció (az álló tőke hozama 0). Hozam = napi PnL / 1,5 N.
+- **Fedezet-kezelés:** naponta, ha a záróár ≥ 1,25 × a referencia (belépési / utolsó újrasúlyozási ár) → újrasúlyozás, költsége 0,20% × N, a referencia = a záróár. Ha a napi csúcs ≥ 1,45 × referencia → likvidáció: veszteség 0,375 N (a fedezet háromnegyede), a pozíció zárul (+ kilépési költség).
+- **A verdikt helyszínenként**, havi portfólió-hozamokból (a havi napi-hozamok összege): évesített nettó = havi átlag × 12; 90% CI körkörös blokk-bootstrappal (3 hónapos blokk, 10 000 ismétlés, seed 42).
+  - **PROMISING** = évesített nettó **≥ 4,0%** (USD-pénzpiaci küszöb közelítése) **ÉS** a CI alsó határa > 0 **ÉS** a legrosszabb naptári év (a résznapos évek is) **≥ −2%**.
+  - **MARGINAL** = nem PROMISING, de az évesített nettó > 0.
+  - **FAIL** = évesített nettó ≤ 0.
+- **B85 összesített verdikt** = PROMISING, ha A ÉS B is PROMISING; különben a kettő közül a rosszabb. Csak PROMISING után jöhet a paper-pillér átállítása (B85b) — az élő út továbbra is B20-függő (Binance futures-jogosultság, operátor-döntés).
+- **Diagnosztika (nem kapu):** mindig-bent (az ablak első napján be, sosem ki); „bot-szerű" (be, ha a trailing 1 napos összeg > 0, 1 nap tartás); maker-költség (0,10%/oldal); eszközönkénti bontás; piacon töltött idő; kötésszám.
+
+</details>
+
+- **Kód:** `packages/core/src/carry-backtest.mts` (pure szimuláció + verdikt) · `scripts/backtest-funding-carry.ts` (nyilvános adatletöltés, helyi cache, futtatás).
 
 ---
 
