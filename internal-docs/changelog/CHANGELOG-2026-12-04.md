@@ -1,0 +1,32 @@
+# CHANGELOG — 2026-12-04
+
+## B82 — likviditási-jutalom árnyék-árjegyzés (recorder, előregisztrálva)
+
+**Miért:** user-kérdés (2026-12-04): miből élnek a nyerő kereskedők, és mi a legközelebbi irány a megélhetéshez, különösen maker és forex. A B73–B81 minden jóslás-alapú ága elbukott; a Polymarket likviditási jutalma szerkezeti bevétel, nem előrejelzés → előbb mérés.
+
+### Élő felmérés (read-only, nyilvános API)
+
+- `clob.polymarket.com/rewards/markets/multi`: ≥ 7 478 jutalmas piac, ≥ $74 000/nap teljes keret (a lapozás 100 000 piacnál megállt); egy piac keretéből $285–1 000/nap (pl. Fed-kamat, izraeli PM, TIME Person of the Year, GPU-bérleti ár piacok).
+- Pillanatkép-felső-becslés a top-40-en ($200/piac, a legjobb árhoz csatlakozva): ~$314/nap ~$8 200-on. Ez fill- és adverse-selection-mentes felső korlát, nem eredmény.
+- Forex a Polymarketen: EUR/USD, USD/JPY, GBP/USD napi fel/le és „eléri-e 2026-ban" piacok forgalma $0–300/nap, jutalmuk ~$0/nap; arany/DXY ~$1/nap/piac. → B83 csak javaslat (first-passage fair value), kis kapacitás.
+
+### Kód
+
+- Új pure modul [`packages/core/src/mm-reward.mts`](../../packages/core/src/mm-reward.mts): a docs pontszám-képlete (`S=((v−s)/v)²`, `Q_one`/`Q_two`, `c=3`, kétoldaliság a [0,10; 0,90] sávon kívül), igazított középár, idézés (`mid ± 0,5v`, a középártól el kerekítve, nem marketable, készlet-plafon 2q), jutalom-jóváírás (≤ 10 perc/rés), konzervatív kitöltés (csak az árunkon ÁT), YES-ekvivalens MTM, taker-áras kilépés, Gamma-feloldás, előregisztrált verdikt (`summarizeMm`).
+- Új recorder [`services/worker/src/recorders/mm-reward.mts`](../../services/worker/src/recorders/mm-reward.mts), bekötve a [`recorders/index.mts`](../../services/worker/src/recorders/index.mts)-be `RECORD_MM_REWARD` mögé (default OFF). A kötéseket a data-api **v2**-ből olvassa.
+- Új eval [`scripts/eval-mm-reward.ts`](../../scripts/eval-mm-reward.ts).
+- Tesztek: [`mm-reward.test.mts`](../../packages/core/src/mm-reward.test.mts) (képlet, egyoldali szabály, idézés, kitöltés pozitív + negatív kontrollal, tick-lépés, kilépés/feloldás, verdikt pozitív/negatív kontrollal és adatküszöbbel) · [`recorders/mm-reward.test.mts`](../../services/worker/src/recorders/mm-reward.test.mts) (univerzum-választás, kötés-dedupe, stubolt endpointokon a teljes kör, hálózati hiba nem dob).
+- Kapu: `tsc` exit 0 · **62/62** teszt · build zöld.
+- Lokális füstteszt a valódi API ellen (memóriában, DB nélkül): 20 piac, mind idézve, ~$3 300 lekötött tőke; egy perc alatt jóváírt jutalom ~$49/nap-ra vetítve, kitöltés nélkül — egyetlen perc, nem eredmény.
+
+### Doksi
+
+- Előregisztráció + B83 javaslat + B84: [`sprints.md`](../roadmap/sprints.md) · algoritmus: [`math/41-mm-reward-shadow.md`](../math/41-mm-reward-shadow.md) (+ `internal-docs/README.md` index) · env: [`env-vars.md`](../current-state/env-vars.md) `RECORD_MM_REWARD` · CLAUDE.md nyitott tételek.
+
+### Felfedezés: a data-api v1 megszűnt (→ B84)
+
+- `data-api.polymarket.com/{trades,positions,value,activity,holders}` → 410 Gone. Érintett: `signal-combiner.mts` (`/trades`), `orderflow-analysis.mts`, `polymarket-redeem.mts`, `apex-wallets.mts`, `apex_wallet_profiler.py`, `polymarket_trade.py`. Mióta, és mit kapott a crypto combiner helyette, élőben még nem ellenőrzött.
+
+### Élő állapot
+
+Nem változott: nincs deploy, nincs knob-írás, a box `.env` érintetlen. A recorder élesítése operátor-lépés (`RECORD_MM_REWARD=true` + konténer-újralétrehozás).

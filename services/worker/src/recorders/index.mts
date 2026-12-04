@@ -118,4 +118,9 @@ export async function runRecorders(nowMs: number = Date.now()): Promise<void> {
   if (flagOn(process.env.RECORD_CLOB_BOOK)) {
     await recordBooks(nowMs, num(process.env.RECORDER_BOOK_CAP, 5000));
   }
+  // B82: shadow liquidity-reward market maker (measurement only, @core/mm-reward.mts).
+  if (flagOn(process.env.RECORD_MM_REWARD)) {
+    const { recordMmReward } = await import("./mm-reward.mts");
+    await recordMmReward(nowMs);
+  }
 }

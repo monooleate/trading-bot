@@ -35,6 +35,7 @@
 | 4 | **Végrehajtható-edge kapu élő megfigyelése** | A B75 óta kevés, de valós kötés várható; az első élő kapu-szűrés 2026-09-30-án megtörtént (`ethereum-above-2700`). | B75 |
 | 5 | **HL + crypto up-or-down directional halt** | `directionalHalt`=1 marad (measure-only); a crypto csak a threshold-ágon nyithat. | B74 |
 | 6 | **Napi drift-ellenőrzés** | A 20 élő override a referencia (CLAUDE.md). ⚠ A boxon a `TELEGRAM_BOT_TOKEN` üres volt (2026-09-28) → az alert-ek elnyelődnek, a monitorozás a napi drift-check. | CLAUDE.md |
+| 7 | **Likviditási-jutalom árnyék-árjegyzés** (2026-12-04) | A recorder kész (`RECORD_MM_REWARD`, default OFF) — az operátor kapcsolja a box `.env`-ben, utána ≥ 14 nap gyűjtés; verdikt a [`eval-mm-reward.ts`](../../scripts/eval-mm-reward.ts)-ből az előregisztrált szabály szerint. | B82 |
 
 **Bot-szándék:** crypto fut (csak threshold) · weather measure-only · HL measure-only · F-Arb fut · sports **manuálisan leállítva** B37-ig.
 
@@ -1204,6 +1205,36 @@ A 2026-09-03 teljes audit (5 bot + infra + security) implementált fixei: [chang
 - **Ismert kockázat, amit a mérés nem fed:** UMA-feloldási vita / eltérő feloldás a láb-piacokon; a `negRisk` konverzió díja; a könyv a lekérés és a kötés között elmozdulhat. Live-végrehajtás amúgy is B10-blokkolt.
 
 </details>
+
+### B82 — Polymarket likviditási jutalom: árnyék-árjegyzés (reward farming) 🟡 RECORDER KÉSZ 2026-12-04, gyűjtés → verdikt ≥ 14 nap után
+
+- **Miért:** a B73–B81 minden *jóslás*-alapú ága elbukott (a piaci ár hatékony, a maradék edge-et a spread és a díj viszi). A Polymarket viszont **fizet** az álló, középárhoz közeli kétoldali megbízásokért ([liquidity rewards](https://docs.polymarket.com/market-makers/liquidity-rewards.md)) — ez *szerkezeti* bevétel, nem előrejelzés. Élő felmérés (2026-12-04, read-only): ≥ 7 478 jutalmas piac, ≥ **$74 000/nap** pool (a lapozás a 100 000. piacnál megállt), egy piacon $285–1 000/nap; a top-40 piacon $200/piac tőkével egy **pillanatkép-felső-becslés** ~$314/nap ~$8 200-on. A kérdés: a jutalom megmarad-e a **kitöltések adverse selection-je és a készlet piaci kockázata után**. A B77 (maker létra a crypto threshold-on) ettől különböző: ott a maker egy *jóslást* vesz olcsóbban, itt nincs jóslás.
+- **Kód:** pure [`mm-reward.mts`](../../packages/core/src/mm-reward.mts) (jutalom-pontszám, idézés, kitöltés, elszámolás, összesítés) + [`recorders/mm-reward.mts`](../../services/worker/src/recorders/mm-reward.mts) + [`eval-mm-reward.ts`](../../scripts/eval-mm-reward.ts) · doksi: [`math/41-mm-reward-shadow.md`](../math/41-mm-reward-shadow.md). **Nulla trading-hatás**, env-gated: `RECORD_MM_REWARD` (default OFF; a boxon az operátor kapcsolja).
+- **Élesítés:** a B82b (valódi paper-árjegyző pillér, default-OFF knob) csak `PROMISING` után; élő árjegyzés **B10-blokkolt** (geoblock + SZTFH + ESMA), a megkerülés nem opció.
+
+<details><summary>Előregisztráció (2026-12-04, a gyűjtés indulása előtt — utólagos változtatás = új trial)</summary>
+
+- **Univerzum:** a `GET clob.polymarket.com/rewards/markets/multi` napi jutalom (`Σ rewards_config.rate_per_day`) szerinti **top K = 20** piac, 6 óránként frissítve; kizárva, ahol az `end_date` < 48 órán belül van, vagy nincs kétoldali könyv. A kilépő piac készlete a kilépéskor **taker áron zárul** (a szemközti legjobb ár + taker díj `0,05 × p × (1−p)` részvényenként).
+- **Idézés (fix paraméterek):** kétoldali — YES-vétel a `mid − d`, YES-eladás (= NO-vétel) a `mid + d` áron, `d = 0,5 × v` (`v` = `rewards_max_spread`), a tick-rácsra a középártól EL kerekítve, sosem marketable. Méret oldalanként `q = max(rewards_min_size, ⌈$100 / (bid + 1 − ask)⌉)` részvény. Készlet-plafon `|pos| ≤ 2q`: a plafont túllépő oldal nem idéz (akkor egyoldali pontszám, `/c`).
+- **`mid`:** a méret-küszöbbel igazított középár (a legjobb, `rewards_min_size`-nál nem kisebb bid és ask szint átlaga).
+- **Jutalom-mérés:** minden ticken a Polymarket-képlet (`S = ((v−s)/v)²`, `Q_one`/`Q_two`, `c = 3`, a [0,10; 0,90] sávon kívül kötelező a kétoldaliság) a mi idézésünkre és a könyv többi szereplőjére; a részesedés `Q_mi / (Q_mi + Q_könyv)`, a jóváírás `rate × részesedés × min(Δt, 10 perc) / 1 nap`. A könyvet egy aggregátumként pontozzuk (a szintek nem bonthatók makerekre) — ez a versenytársak pontszámát **felülbecsli**, tehát a mi részesedésünket alulbecsli (konzervatív).
+- **Kitöltés (konzervatív):** a YES-ekvivalens ár (`outcome_index = 1` → `1 − price`) alapján: a bidünk kitöltődik, ha két tick között `price < bid` kötés történt (szigorúan ÁT az árunkon — az árszintünkön történt kötést nem írjuk jóvá, mert a sorban hátul állnánk), vagy a tickkor a legjobb ask ≤ bid; az ask tükrözve. Kitöltött méret = `min(kötés mérete, a maradék)`, ár = a MI árunk. Forrás: `data-api.polymarket.com/v2/trades?condition=…`. Maker díj 0.
+- **Értékelés:** készlet YES-ekvivalensben (`cash + pos × mid`), a feloldáskor 0/1-re (Gamma). Napi sor (piac, UTC nap): jutalom, MTM-változás, kitöltések, minták, lekötött tőke (`q × (bid + 1 − ask)`, a nap maximuma).
+- **Döntési szabály (az eredmény előtt rögzítve):** a piaconkénti átlagos **nettó napi hozam/$** (jutalom + MTM-változás, a teljes napokon) → átlag és 90% CI a **piacok** fölött (független egység a piac). **PROMISING** = ≥ 14 naptári nap adat ÉS ≥ 20 különböző piac ÉS a 90% CI alsó határa > 0. Kevesebb adatnál `INSUFFICIENT`, egyébként **FAIL** → az irány lezárva, utólagos paraméter-hangolás nincs. A jutalom-only és az MTM-only bontás tájékoztató, nem kapu.
+- **Ismert korlát, amit a mérés nem fed:** a mi megbízásaink nincsenek a könyvben, így a többi árjegyző reakciója és a sorbeli helyünk nem mérhető; a $1 alatti napi kifizetés elvész (aggregátum-szinten mérjük); a Polymarket a jutalom-paramétereket bármikor módosíthatja.
+
+</details>
+
+### B83 — Forex/arany „eléri-e" piacok a Polymarketen: first-passage fair value ⏸ JAVASOLT, nem indult
+
+- **Miért:** a B80 szerint forexet csak új, előre regisztrált hipotézissel lehet újranyitni. A Polymarketen élnek EUR/USD, USD/JPY, GBP/USD, DXY és arany (`xauusd`) „eléri-e X-et" piacok; ezek barrier-digitálisok, amire a crypto threshold-ág first-passage matematikája (`useFirstPassage`) közvetlenül alkalmazható, az FX implikált volatilitás pedig olcsó és pontos. A crypto threshold az egyetlen nem negatív ág (+8% [−5; +23], n = 23).
+- **Kapacitás-figyelmeztetés (2026-12-04, élőben):** a forex-piacok forgalma $0–300/nap, a jutalmuk ~$0/nap; az arany/DXY ~$1/nap/piac jutalom, $200–600/nap forgalom → még pozitív edge esetén is kis tétel. Csak a B82 után, ha a crypto threshold n ≥ 30-on is tartja magát.
+
+### B84 — A Polymarket data-api v1 megszűnt (HTTP 410) → a hívóhelyek v2-re 🔴 NYITOTT (felfedezve 2026-12-04)
+
+- **Élőben mérve (2026-12-04):** `data-api.polymarket.com/{trades,positions,value,activity,holders}` → **410 Gone**, `{"error":"Data API v1 has been retired","migration":"https://data-api.polymarket.com/v2/"}`. A v2 más paraméterneveket használ (pl. `market` helyett `condition`), a válasz `{data, pagination}` burkolatú, a mezők snake_case-ek (`token_id`, `outcome_index`, `transaction_hash`).
+- **Érintett hívóhelyek (v1):** [`signal-combiner.mts`](../../services/api/src/routes/signal-combiner.mts) (`/trades`, ~852. sor — a crypto combiner egyik bemenete, **csendben kieshet**) · [`orderflow-analysis.mts`](../../services/api/src/routes/orderflow-analysis.mts) (`/trades`) · [`polymarket-redeem.mts`](../../services/api/src/routes/polymarket-redeem.mts) (`/positions`) · [`apex-wallets.mts`](../../services/api/src/routes/apex-wallets.mts) + [`apex_wallet_profiler.py`](../../apex_wallet_profiler.py) · [`polymarket_trade.py`](../../polymarket_trade.py) (`/value`).
+- **Teendő:** élőben ellenőrizni, mióta 410 (worker-logok), és hogy a combiner mit kapott helyette (üres jel vs hiba); a hívóhelyek átírása v2-re a mezőleképezéssel; a kieső időszak crypto ledger-sorainak megjelölése, ha a combiner bemenete változott. A B82 recorder már a v2-t hívja.
 
 ---
 

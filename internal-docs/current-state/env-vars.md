@@ -383,6 +383,11 @@ edge-tracker storage-ba kerülnek.
   VPIN egyetlen forrása a forward-log.
 - **Default:** OFF. `"true"`/`"1"` → ON. Mérés-only, 0 trading-hatás.
 
+### `RECORD_MM_REWARD` 🟢 OPCIONÁLIS (default OFF) — B82
+
+- **Mire való:** az árnyék-árjegyző recorder ([`recorders/mm-reward.mts`](../../services/worker/src/recorders/mm-reward.mts), [math/41](../math/41-mm-reward-shadow.md)): a top-20 likviditási-jutalmas Polymarket-piacon tickenként méri, mit keresne (jutalom) és veszítene (kitöltés, készlet) egy kétoldali idéző. A könyv múltja nem tölthető vissza → forward-log.
+- **Default:** OFF. `"true"`/`"1"` → ON. Mérés-only, 0 trading-hatás; store: `mm-reward-shadow` (`blob_kv`). Tickenként ≤ 40 nyilvános lekérés (könyv + kötések, 5-ös párhuzamossággal) + 6 óránként egy jutalom-lista.
+
 ### `RECORDER_BOOK_CAP` 🟢 OPCIONÁLIS (default 5000)
 
 - **Mire való:** a `clob-book` rolling-stream cap (összes token együtt). ~10
