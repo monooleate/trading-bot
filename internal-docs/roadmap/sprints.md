@@ -36,7 +36,7 @@
 | 5 | **HL + crypto up-or-down directional halt** | `directionalHalt`=1 marad (measure-only); a crypto csak a threshold-ágon nyithat. | B74 |
 | 6 | **Napi drift-ellenőrzés** | A 20 élő override a referencia (CLAUDE.md). ⚠ A boxon a `TELEGRAM_BOT_TOKEN` üres volt (2026-09-28) → az alert-ek elnyelődnek, a monitorozás a napi drift-check. | CLAUDE.md |
 | 7 | **Likviditási-jutalom árnyék-árjegyzés** (2026-12-04) | A recorder kész (`RECORD_MM_REWARD`, default OFF) — az operátor kapcsolja a box `.env`-ben, utána ≥ 14 nap gyűjtés; verdikt a [`eval-mm-reward.ts`](../../scripts/eval-mm-reward.ts)-ből az előregisztrált szabály szerint. | B82 |
-| 8 | **Lassú carry F-Arb historikus backtest** (2026-12-04) | Előregisztrált szabály (BTC/ETH, ≥ 14 nap tartás, 0,40% kör, 1,5× tőke) a Binance 2020– és a HL 2023– funding-előzményén; PROMISING után a paper F-Arb átállítása (B85b). | B85 |
+| 8 | **Lassú carry F-Arb** (2026-12-04) | A historikus backtest **PROMISING** (A 5,7%/év, B 6,4%/év, likvidáció 0; a mindig-bent diagnosztika 8–9%). Következő: B85b — a paper F-Arb átállítása a lassú szabályra default-OFF knob mögött. | B85 |
 
 **Bot-szándék:** crypto fut (csak threshold) · weather measure-only · HL measure-only · F-Arb fut · sports **manuálisan leállítva** B37-ig.
 
@@ -1239,7 +1239,7 @@ A 2026-09-03 teljes audit (5 bot + infra + security) implementált fixei: [chang
 - **A kiesés ablaka (élőben mérve, `blob_kv` / `signal-combiner-v3`, 3 410 bejegyzés):** az utolsó nem-null `apex_consensus` **2026-11-02 22:14 UTC**, a következő a deploy után **2026-12-04 19:26 UTC** → ~32 nap, **1 121** combiner-kiértékelés apex-jel nélkül (2026-11-03 → 12-03 naponta 0 ok). A combiner a `null` jelet kidobja és a többi súlyt újranormálja: hamis jel nem volt, csak eggyel kevesebb bemenet. A crypto bot paper módban fut.
 - **Következmény az elemzésekre:** a 2026-11-03 → 2026-12-04 közti crypto ledger-sorok és a per-signal IC/kalibráció ebben az ablakban apex nélküli combinert mértek — ablakon átívelő összevetésnél ezt külön kell kezelni. A sorok megjelölése (DB-írás) nem történt meg.
 
-### B85 — Lassú carry F-Arb: historikus funding-backtest, előregisztrálva 🟡 FOLYAMATBAN (2026-12-04)
+### B85 — Lassú carry F-Arb: historikus funding-backtest, előregisztrálva ✅ PROMISING (2026-12-04) → B85b
 
 - **Miért:** az F-Arb paper (2026-09-03 → 11-22) 29 zárt pozícióján a funding összesen **+$0,25**, a bankroll **$200 → $192,98**: átlag ~19 óra tartás mellett a ~0,29%-os körös díj megeszi a carry-t (BTC ~11%/év fundingnál a díj ~10 nap tartás alatt térül meg), és 24/29 pozíció altcoin negatív-funding volt. A kérdés: egy **lassú**, csak BTC/ETH, minimum-tartásos carry nyer-e a díjak, a tőkeköltség és a funding-előjelváltás után? A funding-előzmény nyilvános → a választ nem kell forward-loggal kivárni.
 - **Előregisztráció (2026-12-04, a backtest első futása ELŐTT rögzítve, a paraméterek nem hangolhatók; egy új paraméterkészlet új próba = `B85-n`, a próbák száma naplózandó):**
@@ -1264,7 +1264,10 @@ A 2026-09-03 teljes audit (5 bot + infra + security) implementált fixei: [chang
 
 </details>
 
-- **Kód:** `packages/core/src/carry-backtest.mts` (pure szimuláció + verdikt) · `scripts/backtest-funding-carry.ts` (nyilvános adatletöltés, helyi cache, futtatás).
+- **Kód:** [`packages/core/src/carry-backtest.mts`](../../packages/core/src/carry-backtest.mts) (pure szimuláció + verdikt, teszttel) · [`scripts/backtest-funding-carry.mts`](../../scripts/backtest-funding-carry.mts) (nyilvános adatletöltés, `.cache/` alatt, futtatás: `npx tsx scripts/backtest-funding-carry.mts`). Részletek: [math/42](../math/42-funding-carry-backtest.md).
+- **Eredmény (2026-12-04, az első és egyetlen futás):** A (Binance 2020-01 → 2026-11): évesített **5,68%**, 90% CI [2,90%; 8,94%], legrosszabb év 0,00% → PROMISING · B (HL 2023-06 → 2026-11): **6,41%**, CI [3,47%; 9,68%], legrosszabb év 0,10% → PROMISING · **összesített: PROMISING**. Likvidáció 0.
+- **Diagnosztika:** az 1 napos „bot-szerű" körforgás ~**−77%/év** (a mostani F-Arb vesztesége szerkezeti) · a **mindig-bent** változat jobb, mint a szabály (A 8,13%, B 9,20%, nincs negatív év) → a ~21%/év belépési küszöb túl szigorú; utólag NEM hangoljuk, egy új szabály új próba (B85-2, a próbaszám 1 → 2) · a hozam rezsimfüggő: 2025–26-ban ~0–4%/év.
+- **Következő (B85b):** a paper F-Arb átállítása a lassú szabályra default-OFF knob mögött (csak BTC/ETH, ≥ 14 nap tartás, reverse/altcoin ág ki); élő út B20-függő.
 
 ---
 

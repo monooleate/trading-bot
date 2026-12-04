@@ -39,3 +39,6 @@ internal-docs/mathSEO_reference/
 
 # Local runtime artifacts (state dumps)
 _*.json
+
+# Local data caches (backtests)
+.cache/

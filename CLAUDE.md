@@ -53,7 +53,7 @@ Worker-tick: `LOOP_INTERVAL_SEC` 180 (`services/worker/src/main.ts`). Bot-regist
 | `signals` | `SignalCombinerPanel` | `signal-combiner` | Grinold–Kahn IR = IC×√N |
 | `arbmatrix` | `ArbMatrixPanel` | `vwap-arb`, `llm-dependency` | VWAP-arb, Claude |
 
-Matematika: `internal-docs/math/` (02-ev-kelly … 41-mm-reward-shadow). ¼-Kelly + 8% binary cap (`apps/web/src/lib/math.ts` `kellyBinary`). API-hostok: Gamma `gamma-api.polymarket.com` (lezárt piac csak `&closed=true`!), CLOB `clob.polymarket.com`, Data `data-api.polymarket.com`, Binance (`api`/`fapi`), Bybit, HL `api.hyperliquid.xyz/info`.
+Matematika: `internal-docs/math/` (02-ev-kelly … 42-funding-carry-backtest). ¼-Kelly + 8% binary cap (`apps/web/src/lib/math.ts` `kellyBinary`). API-hostok: Gamma `gamma-api.polymarket.com` (lezárt piac csak `&closed=true`!), CLOB `clob.polymarket.com`, Data `data-api.polymarket.com`, Binance (`api`/`fapi`), Bybit, HL `api.hyperliquid.xyz/info`.
 
 ## Futtatás, teszt, deploy
 
@@ -120,4 +120,4 @@ Skill: `.claude/skills/session-close/SKILL.md` — session-záró checklist + te
 - Weather ledger „tiszta" számláló a B78 óta (2026-09-30) szándékosan 0-ról épül újra (bucket-kulcsos sorok) — nem riasztás.
 - Az egyetlen fizetős termék-rés a weather lenne, de auditált track record kell (API-szolgáltatás: most nem).
 
-**Nyitott, operátor-/adat-függő tételek (részletek: `internal-docs/roadmap/sprints.md`):** **B37** sports odds-feed (`ODDS_API_KEY`) · **B10** live-előfeltételek + jogi tisztázás · **B77b** valódi maker paper-megbízások (csak `PROMISING` maker-shadow verdikt után, ≥30 lezárt-kitöltött piac) · **B82** likviditási-jutalom árnyék-árjegyzés (recorder ON a boxon 2026-12-04 óta, verdikt 2026-12-18 után) · **B20** reverse F-Arb live (futures-short adapter) · **B38** korreláció-tudatos crypto cap (≥30 tiszta crypto sor után) · **B12** ledger normalizált táblára (nem blokkoló) · Phase 7 Chronos-súly (box-bővítés kell).
+**Nyitott, operátor-/adat-függő tételek (részletek: `internal-docs/roadmap/sprints.md`):** **B37** sports odds-feed (`ODDS_API_KEY`) · **B10** live-előfeltételek + jogi tisztázás · **B77b** valódi maker paper-megbízások (csak `PROMISING` maker-shadow verdikt után, ≥30 lezárt-kitöltött piac) · **B82** likviditási-jutalom árnyék-árjegyzés (recorder ON a boxon 2026-12-04 óta, verdikt 2026-12-18 után) · **B85b** lassú carry F-Arb paper-átállítás (a B85 backtest PROMISING) · **B20** reverse F-Arb live (futures-short adapter) · **B38** korreláció-tudatos crypto cap (≥30 tiszta crypto sor után) · **B12** ledger normalizált táblára (nem blokkoló) · Phase 7 Chronos-súly (box-bővítés kell).

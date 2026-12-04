@@ -37,3 +37,11 @@
 ### Élő állapot
 
 A B82 + B84 a user jóváhagyásával (2026-12-04) a `main`-re ment (`1502abd`) → CI ✅ + Deploy ✅. Utána, szintén user-jóváhagyással: a box `.env`-be `RECORD_MM_REWARD=true` (mentés `/opt/edgecalc-backups/.env.bak-2026-12-04-b82`), `docker compose up -d --no-deps --force-recreate workers`; az első tick 20 piacot vett fel (`universeAt` 2026-12-04 20:04 UTC). Knob-írás nincs.
+
+## B85 — lassú funding-carry F-Arb: historikus backtest (előregisztrálva) → PROMISING
+
+- **Miért:** user-kérdés (funding-rate stratégia, matekmegoldasok.hu kalkulátor). Az F-Arb paper 29 pozíción +$0,25 funding, $200 → $192,98: átlag ~19 óra tartás mellett a ~0,29%-os kör megeszi a carry-t.
+- **Előregisztráció** a futtatás előtt külön commitban (`sprints.md` B85): BTC+ETH, ≥ 14 nap tartás, belépés ha a várt carry ≥ 2 × kör, kilépés 3 napos negatív összegnél, 0,40% kör, 1,5 N tőke, PROMISING = ≥ 4%/év ÉS CI alsó > 0 ÉS legrosszabb év ≥ −2%, mindkét helyszínen.
+- **Kód:** pure [`carry-backtest.mts`](../../packages/core/src/carry-backtest.mts) + [teszt](../../packages/core/src/carry-backtest.test.mts) (pozitív/negatív kontroll, előretekintés-tilalom, újrasúlyozás/likvidáció, verdikt-kontrollok) · [`scripts/backtest-funding-carry.mts`](../../scripts/backtest-funding-carry.mts) (Binance `fapi/v1/fundingRate`, spot `klines 1d`, HL `fundingHistory`; cache `.cache/funding-carry/`, git-ignored).
+- **Eredmény:** A (Binance 2020-01 → 2026-11) 5,68%/év, CI [2,90%; 8,94%] · B (HL 2023-06 → 2026-11) 6,41%/év, CI [3,47%; 9,68%] · **PROMISING**. Diagnosztika: napi körforgás −77%/év; mindig bent 8,1% / 9,2%; 2025–26 ~0–4%/év. Részletek: [math/42](../math/42-funding-carry-backtest.md).
+- **Kapu:** `tsc` exit 0 · **64/64** teszt · build zöld. Élő állapot nem változott (csak kutatási kód és doksi).
