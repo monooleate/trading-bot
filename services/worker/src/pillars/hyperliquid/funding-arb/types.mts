@@ -94,6 +94,10 @@ export interface ArbPosition {
   // unified "Why?" panel on the open-position card. Optional for
   // backward compat with positions opened before this field existed.
   entryDecision?:       EntryDecisionSnapshot;
+  // B85b: the rule the position was opened under. "slow-carry" positions exit only
+  // by the slow rule (≥ 14 d, then a negative 3-day HL funding sum), whatever the
+  // knob says later; absent = the legacy rule (maxHold / carry < 0).
+  strategy?:            "slow-carry";
 }
 
 // ─── Session state for the arb layer (separate blob from directional) ──────
@@ -124,6 +128,9 @@ export interface ArbSessionState {
 // ─── Config ────────────────────────────────────────────────────────────────
 export interface FrArbConfig {
   paperMode:          boolean;
+  // B85b: slow BTC/ETH forward carry (@core/slow-carry.mts) replaces the spread
+  // entry for NEW positions. Knob `frSlowCarry`, env FR_SLOW_CARRY; default OFF.
+  slowCarry:          boolean;
   minSpreadHourly:    number;   // fee-aware minimum
   minOpenInterestUSD: number;
   maxArbPositions:    number;

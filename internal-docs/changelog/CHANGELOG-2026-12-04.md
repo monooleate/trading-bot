@@ -45,3 +45,10 @@ A B82 + B84 a user jóváhagyásával (2026-12-04) a `main`-re ment (`1502abd`) 
 - **Kód:** pure [`carry-backtest.mts`](../../packages/core/src/carry-backtest.mts) + [teszt](../../packages/core/src/carry-backtest.test.mts) (pozitív/negatív kontroll, előretekintés-tilalom, újrasúlyozás/likvidáció, verdikt-kontrollok) · [`scripts/backtest-funding-carry.mts`](../../scripts/backtest-funding-carry.mts) (Binance `fapi/v1/fundingRate`, spot `klines 1d`, HL `fundingHistory`; cache `.cache/funding-carry/`, git-ignored).
 - **Eredmény:** A (Binance 2020-01 → 2026-11) 5,68%/év, CI [2,90%; 8,94%] · B (HL 2023-06 → 2026-11) 6,41%/év, CI [3,47%; 9,68%] · **PROMISING**. Diagnosztika: napi körforgás −77%/év; mindig bent 8,1% / 9,2%; 2025–26 ~0–4%/év. Részletek: [math/42](../math/42-funding-carry-backtest.md).
 - **Kapu:** `tsc` exit 0 · **64/64** teszt · build zöld. Élő állapot nem változott (csak kutatási kód és doksi).
+
+## B85b — lassú carry a paper F-Arb-ban (knob `frSlowCarry`, default OFF)
+
+- Pure szabály [`@core/slow-carry.mts`](../../packages/core/src/slow-carry.mts) (a B85 `PREREG`-ből: csak BTC/ETH forward, 7 napos HL funding × 2 ≥ 0,80%, ≥ 14 nap tartás, kilépés negatív 3 napos összegnél, adat-kiesésnél tart) + [teszt](../../packages/core/src/slow-carry.test.mts) (pozitív/negatív kontroll, hiányos előzmény, előretekintés-tilalom, minimum-tartás).
+- HL `fundingHistory` lekérés: [`slow-carry-data.mts`](../../services/worker/src/pillars/hyperliquid/funding-arb/slow-carry-data.mts) (soha nem dob). Bekötés az F-Arb tickbe: 1. és 3. kapu, életképesség, `ArbPosition.strategy = "slow-carry"`, saját kilépés (a knob későbbi állásától függetlenül). Új knob a `trader-settings.mts` SCHEMA-ban + env `FR_SLOW_CARRY`.
+- Kapu: `tsc` exit 0 · **65/65** teszt · build zöld. Lokális paper-tick memóriában: BTC 14 napra várt 0,22%, ETH 0,33% < 0,80% → most nem nyit; SOL/XRP/AVAX szabály szerint kizárva.
+- Élő állapot nem változott: a knob default 0, nincs override-írás.

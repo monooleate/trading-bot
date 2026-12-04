@@ -4,6 +4,7 @@ import type { FrArbConfig } from "./types.mts";
 export function getFrArbConfig(): FrArbConfig {
   return {
     paperMode:           process.env.HL_PAPER_MODE !== "false",
+    slowCarry:           process.env.FR_SLOW_CARRY === "true" || process.env.FR_SLOW_CARRY === "1",
     // 2026-06-04 recalibration: the old 0.0001/h floor demanded an ~88%/yr
     // cross-venue spread, which the HL↔Binance funding gap basically never
     // reaches (live spreads run 3.6–31%/yr). At 0.29% roundtrip fees + 14d
@@ -60,6 +61,7 @@ export async function getEffectiveFrArbConfig(): Promise<FrArbConfig> {
       maxArbPositions:    ov.frMaxOpenPositions   ?? env.maxArbPositions,
       maxSpreadHourly:    ov.frMaxSpreadHourly    ?? env.maxSpreadHourly,
       paperSlippageRoundtrip: ov.frPaperSlippage  ?? env.paperSlippageRoundtrip,
+      slowCarry:          typeof ov.frSlowCarry === "number" ? ov.frSlowCarry >= 0.5 : env.slowCarry,
     };
   } catch {
     return env;

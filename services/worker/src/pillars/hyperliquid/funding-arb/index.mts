@@ -33,6 +33,8 @@ import {
   DEFAULT_ARB_BANKROLL,
 } from "./fr-session.mts";
 import { getFrArbConfig, getEffectiveFrArbConfig } from "./config.mts";
+import { loadSlowCarrySignals } from "./slow-carry-data.mts";
+import { slowCarryEntry, slowCarryExit, SLOW_CARRY_COINS, type SlowCarrySignal } from "@core/slow-carry.mts";
 import { markArbRunStart, markArbRunFinish, getArbRunStatus } from "./arb-run-state.mts";
 import type { ArbSessionState, ArbPosition } from "./types.mts";
 
@@ -138,6 +140,13 @@ async function runFundingArbInner(): Promise<any> {
     // 2. Accrue funding using the freshest HL rate × current notional.
     session = accrueFunding(session, new Date(), hlSnapshotByCoin);
 
+    // B85b: trailing HL funding for the slow rule — needed when the knob is ON, or
+    // while a slow-carry position is open (it keeps its own exit rule).
+    const needSlow = config.slowCarry || openArbPositions(session).some((p) => p.strategy === "slow-carry");
+    const slowSig: Map<string, SlowCarrySignal | null> = needSlow
+      ? await loadSlowCarrySignals(SLOW_CARRY_COINS, Date.now())
+      : new Map();
+
     const opportunities = fundings.map(f => detectArbOpportunity(f, config));
     const viable = rankOpportunities(opportunities.filter(o => o.isViable));
 
@@ -166,8 +175,14 @@ async function runFundingArbInner(): Promise<any> {
       // cost, i.e. open-then-close churn, each cycle a locked-in loss. A
       // positive-carry position now rides until maxHold or until carry flips
       // negative. (Post-2026-07 profitability audit.)
-      if (nowAge >= maxHoldMs)   closeReason = `Max hold ${config.maxHoldDays}d reached`;
-      else if (carry < 0)        closeReason = `Carry flipped negative (${posDir}) — position now pays`;
+      if (pos.strategy === "slow-carry") {
+        // B85b: ≥ 14 d minimum hold, then only a negative 3-day HL funding sum
+        // closes it; no time stop, a feed outage holds (@core/slow-carry.mts).
+        const ex = slowCarryExit(nowAge, slowSig.get(pos.coin) ?? null);
+        if (ex.exit) closeReason = ex.reason;
+      }
+      else if (nowAge >= maxHoldMs) closeReason = `Max hold ${config.maxHoldDays}d reached`;
+      else if (carry < 0)           closeReason = `Carry flipped negative (${posDir}) — position now pays`;
 
       if (closeReason) {
         const closeResp = await closeArbPosition(pos, closeReason, config, current?.markPrice);
@@ -233,7 +248,7 @@ async function runFundingArbInner(): Promise<any> {
       // already in `results`). We still evaluate it here so the operator
       // sees the post-close scan verdict — typically "skip" because the
       // spread that just triggered the close is below the open threshold.
-      const opp = oppByCoin.get(coin);
+      const rawOpp = oppByCoin.get(coin);
       const coinGates: Gate[] = [];
       const snapGates = (): Gate[] => {
         const list = [...coinGates];
@@ -244,7 +259,7 @@ async function runFundingArbInner(): Promise<any> {
       };
 
       // No funding data at all (scan failed for this coin).
-      if (!opp) {
+      if (!rawOpp) {
         coinGates.push(arbNotEval(ARB_GATE_LABELS[0], "Funding rate scan failed for this coin."));
         results.push({
           coin, action: "skip", reason: "no funding data", gates: snapGates(),
@@ -252,12 +267,26 @@ async function runFundingArbInner(): Promise<any> {
         continue;
       }
 
+      // B85b: in slow mode a coin is judged by the slow rule — forward only, carry =
+      // HL funding, viability = the 7-day entry test (not the instantaneous spread).
+      const slowEntry = config.slowCarry ? slowCarryEntry(coin, slowSig.get(coin) ?? null) : null;
+      const opp = slowEntry
+        ? { ...rawOpp, direction: "forward" as const, score: rawOpp.hlFundingHourly, isViable: slowEntry.ok, reason: slowEntry.reason }
+        : rawOpp;
+
       // Gate 1 — Carry ≥ minimum hourly (direction-aware: forward=spread,
       // reverse=−spread). `opp.score` is the chosen direction's carry
       // magnitude, so a strongly negative spread passes as a reverse entry.
       const dirTag = opp.direction === "reverse" ? "reverse (HL-long)" : "forward (HL-short)";
-      const spreadOk = opp.score >= config.minSpreadHourly;
-      coinGates.push({
+      const spreadOk = slowEntry ? slowEntry.ok : opp.score >= config.minSpreadHourly;
+      if (slowEntry) coinGates.push({
+        label: ARB_GATE_LABELS[0],
+        passed: slowEntry.ok,
+        actual: `7 napos HL funding → 14 napra ${(slowEntry.expected * 100).toFixed(3)}% · forward (HL-short)`,
+        required: `≥ ${(slowEntry.required * 100).toFixed(2)}% (2 × 0,40% kör, B85)`,
+        hint: slowEntry.reason,
+      });
+      else coinGates.push({
         label: ARB_GATE_LABELS[0],
         passed: spreadOk,
         actual: `${(opp.score * 100).toFixed(4)}%/h · ${dirTag} (spread ${(opp.spread * 100).toFixed(4)}%/h)`,
@@ -290,12 +319,12 @@ async function runFundingArbInner(): Promise<any> {
                       + (config.paperMode ? config.paperSlippageRoundtrip : 0);
       const breakEvenH = totalFees / Math.max(opp.score, 1e-9);
       const breakEvenDays = breakEvenH / 24;
-      const beOk = spreadOk && breakEvenDays <= config.maxHoldDays;
+      const beOk = slowEntry ? spreadOk : spreadOk && breakEvenDays <= config.maxHoldDays;
       coinGates.push({
         label: ARB_GATE_LABELS[2],
         passed: beOk,
         actual: spreadOk ? `${breakEvenDays.toFixed(1)}d` : "spread fail",
-        required: `≤ ${config.maxHoldDays}d`,
+        required: slowEntry ? "informatív (B85b: ≥ 14 nap tartás)" : `≤ ${config.maxHoldDays}d`,
         hint: "Spread × holdHours fedezze a teljes roundtrip fee-t.",
       });
 
@@ -349,7 +378,7 @@ async function runFundingArbInner(): Promise<any> {
       // Coin must pass gates 1–7 (incl. new coin-capacity cross-check) to
       // be opening-eligible. Sanity cap is also a hard fail (don't trade
       // hallucinated spreads).
-      const isViable = viableCoinSet.has(coin);
+      const isViable = slowEntry ? slowEntry.ok : viableCoinSet.has(coin);
       const eligible = isViable && uniqOk && capacityOk && posOk && spreadSaneOk;
 
       if (!eligible) {
@@ -473,6 +502,7 @@ async function runFundingArbInner(): Promise<any> {
         results.push({ coin: opp.coin, action: "error", error: resp.error, gates: snapGates() });
         continue;
       }
+      if (slowEntry) resp.position.strategy = "slow-carry";
       session = addArbPosition(session, resp.position);
       openCoinSet.add(opp.coin);
 
@@ -480,6 +510,7 @@ async function runFundingArbInner(): Promise<any> {
         id:               resp.position.id,
         coin:             opp.coin,
         direction:        opp.direction,
+        strategy:         slowEntry ? "slow-carry" : "spread",
         sizeUSDC,
         spread:           opp.spread,
         score:            opp.score,

@@ -502,6 +502,7 @@ Delta-neutral funding rate arbitrage HL perp + Binance spot között.
 | `FR_MAX_CAPITAL_PCT` | `0.40` | Az összes arb max a (HL) bankroll 40%-án. |
 | `FR_MIN_POSITION_USDC` | `50` | $50 alatti pozíció skip. |
 | `FR_MAX_HOLD_DAYS` | `14` | Max hold 14 nap (safety net). |
+| `FR_SLOW_CARRY` | `false` | B85b: a lassú BTC/ETH forward carry szabály az új pozíciókra (a runtime knob `frSlowCarry` felülírja). Részletek: [math/42](../math/42-funding-carry-backtest.md). |
 | `FR_MIN_SPREAD_TO_CLOSE` | `0.00005` | Ha spread &lt; 0.005%/h → close (spread decay). |
 | `FR_FEE_ROUNDTRIP_HL` | `0.0009` | HL roundtrip fee 0.09% (0.045% × 2). |
 | `FR_FEE_ROUNDTRIP_BINANCE` | `0.002` | Binance spot roundtrip 0.2% (0.1% × 2). |

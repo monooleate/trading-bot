@@ -29,6 +29,7 @@ function approx(a: number, b: number, eps = 1e-9): boolean {
 
 const CFG = (paperMode: boolean): FrArbConfig => ({
   paperMode,
+  slowCarry:           false,
   minSpreadHourly:     0.0001,   // 0.01%/h
   minOpenInterestUSD:  5_000_000,
   maxArbPositions:     3,

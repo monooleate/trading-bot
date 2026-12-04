@@ -20,6 +20,7 @@ function expect(cond: boolean, test: string, message: string) {
 
 const CFG = (paperMode: boolean): FrArbConfig => ({
   paperMode,
+  slowCarry:           false,
   minSpreadHourly:     0.00001,    // low — let the break-even gate decide
   minOpenInterestUSD:  5_000_000,
   maxArbPositions:     3,

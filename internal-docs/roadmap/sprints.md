@@ -36,7 +36,7 @@
 | 5 | **HL + crypto up-or-down directional halt** | `directionalHalt`=1 marad (measure-only); a crypto csak a threshold-ágon nyithat. | B74 |
 | 6 | **Napi drift-ellenőrzés** | A 20 élő override a referencia (CLAUDE.md). ⚠ A boxon a `TELEGRAM_BOT_TOKEN` üres volt (2026-09-28) → az alert-ek elnyelődnek, a monitorozás a napi drift-check. | CLAUDE.md |
 | 7 | **Likviditási-jutalom árnyék-árjegyzés** (2026-12-04) | A recorder kész (`RECORD_MM_REWARD`, default OFF) — az operátor kapcsolja a box `.env`-ben, utána ≥ 14 nap gyűjtés; verdikt a [`eval-mm-reward.ts`](../../scripts/eval-mm-reward.ts)-ből az előregisztrált szabály szerint. | B82 |
-| 8 | **Lassú carry F-Arb** (2026-12-04) | A historikus backtest **PROMISING** (A 5,7%/év, B 6,4%/év, likvidáció 0; a mindig-bent diagnosztika 8–9%). Következő: B85b — a paper F-Arb átállítása a lassú szabályra default-OFF knob mögött. | B85 |
+| 8 | **Lassú carry F-Arb** (2026-12-04) | A historikus backtest **PROMISING** (A 5,7%/év, B 6,4%/év, likvidáció 0; a mindig-bent diagnosztika 8–9%). B85b kód kész: `frSlowCarry` knob (default 0) — bekapcsolás operátor-döntés; nyugodt piacon most nem nyitna. | B85 |
 
 **Bot-szándék:** crypto fut (csak threshold) · weather measure-only · HL measure-only · F-Arb fut · sports **manuálisan leállítva** B37-ig.
 
@@ -1267,7 +1267,8 @@ A 2026-09-03 teljes audit (5 bot + infra + security) implementált fixei: [chang
 - **Kód:** [`packages/core/src/carry-backtest.mts`](../../packages/core/src/carry-backtest.mts) (pure szimuláció + verdikt, teszttel) · [`scripts/backtest-funding-carry.mts`](../../scripts/backtest-funding-carry.mts) (nyilvános adatletöltés, `.cache/` alatt, futtatás: `npx tsx scripts/backtest-funding-carry.mts`). Részletek: [math/42](../math/42-funding-carry-backtest.md).
 - **Eredmény (2026-12-04, az első és egyetlen futás):** A (Binance 2020-01 → 2026-11): évesített **5,68%**, 90% CI [2,90%; 8,94%], legrosszabb év 0,00% → PROMISING · B (HL 2023-06 → 2026-11): **6,41%**, CI [3,47%; 9,68%], legrosszabb év 0,10% → PROMISING · **összesített: PROMISING**. Likvidáció 0.
 - **Diagnosztika:** az 1 napos „bot-szerű" körforgás ~**−77%/év** (a mostani F-Arb vesztesége szerkezeti) · a **mindig-bent** változat jobb, mint a szabály (A 8,13%, B 9,20%, nincs negatív év) → a ~21%/év belépési küszöb túl szigorú; utólag NEM hangoljuk, egy új szabály új próba (B85-2, a próbaszám 1 → 2) · a hozam rezsimfüggő: 2025–26-ban ~0–4%/év.
-- **Következő (B85b):** a paper F-Arb átállítása a lassú szabályra default-OFF knob mögött (csak BTC/ETH, ≥ 14 nap tartás, reverse/altcoin ág ki); élő út B20-függő.
+- **B85b — KÓD KÉSZ (2026-12-04):** a paper F-Arb lassú módja a [`frSlowCarry`](../../services/api/src/routes/trader-settings.mts) knob mögött (default 0; env `FR_SLOW_CARRY`). Pure szabály: [`@core/slow-carry.mts`](../../packages/core/src/slow-carry.mts) (+ teszt); HL `fundingHistory` tickenként: [`slow-carry-data.mts`](../../services/worker/src/pillars/hyperliquid/funding-arb/slow-carry-data.mts); bekötés: [`funding-arb/index.mts`](../../services/worker/src/pillars/hyperliquid/funding-arb/index.mts) (1. és 3. kapu, életképesség, `strategy: "slow-carry"` a pozíción, saját kilépés). Lokális paper-tick (memóriában, 2026-12-04): BTC 7 napos HL funding 0,112% → 14 napra 0,22% < 0,80%, ETH 0,33% < 0,80% → most nem nyitna (nyugodt piac). A paper close-díj (~0,69%) szigorúbb, mint a backtest 0,40%-a → a paper alulbecsül.
+- **Bekapcsolás (operátor):** `frSlowCarry = 1` a Settings-fülön (F-Arb / Risk & sizing). Belépésre ~21%/év feletti 7 napos BTC/ETH fundingnál számíthatunk; a mérés lassú (havi néhány kötés). Élő út B20-függő.
 
 ---
 

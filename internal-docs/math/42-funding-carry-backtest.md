@@ -45,4 +45,4 @@ Az F-Arb paper (2026-09-03 → 11-22) 29 zárt pozíción **+$0,25** fundingot g
 
 ## 5. Következő lépés
 
-**B85b:** a paper F-Arb átállítása a lassú szabályra egy default-OFF knob mögött (csak BTC/ETH, ≥ 14 nap tartás, a reverse/altcoin ág ki), hogy a valódi végrehajtás (töredékes kitöltés, csúszás) is mérhető legyen. Az élő út továbbra is B20-függő (Binance futures-jogosultság, operátor-döntés).
+**B85b (kód kész 2026-12-04, `frSlowCarry` knob, default OFF):** a paper F-Arb átállítása a lassú szabályra egy default-OFF knob mögött (csak BTC/ETH, ≥ 14 nap tartás, a reverse/altcoin ág ki), hogy a valódi végrehajtás (töredékes kitöltés, csúszás) is mérhető legyen. Az élő út továbbra is B20-függő (Binance futures-jogosultság, operátor-döntés).
