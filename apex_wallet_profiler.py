@@ -33,7 +33,7 @@ import numpy as np
 import requests
 
 # ─── Konfig ───────────────────────────────────────────────────────────────────
-DATA_API  = "https://data-api.polymarket.com"
+DATA_API  = "https://data-api.polymarket.com/v2"  # B84: v1 retired (410)
 GAMMA_API = "https://gamma-api.polymarket.com"
 
 APEX_MIN_SHARPE   = 2.0
@@ -263,22 +263,27 @@ def api_get(base: str, path: str, params: dict = {}, retries: int = 2) -> any:
             else:
                 raise
 
+def v2_rows(data) -> list[dict]:
+    """B84: v2 responses are {"data": [...], "pagination": {...}}; a miss is data: null."""
+    rows = data if isinstance(data, list) else (data or {}).get("data") if isinstance(data, dict) else None
+    return [r for r in (rows or []) if isinstance(r, dict)]
+
 def fetch_leaderboard(window: str = "7d", limit: int = 100) -> list[dict]:
     """Top wallets a Polymarket leaderboard alapján."""
-    data = api_get(DATA_API, "/leaderboard", {"window": window, "limit": limit})
-    if isinstance(data, list):
-        return data
-    return data.get("data", data.get("results", []))
+    w = (window or "").strip().lower()
+    n = int("".join(c for c in w if c.isdigit()) or 0)
+    period = "all" if w == "all" or n > 31 else "day" if n == 1 else "month" if n > 7 else "week"
+    rows = v2_rows(api_get(DATA_API, "/leaderboard", {"time_period": period, "limit": limit}))
+    return [{**r, "proxyWalletAddress": r.get("user_id"), "address": r.get("user_id")} for r in rows]
 
 def fetch_trades(address: str, limit: int = 500) -> list[Trade]:
     """Wallet trade history lekérése."""
-    data = api_get(DATA_API, "/trades", {"user": address, "limit": limit})
-    trades = data if isinstance(data, list) else []
+    trades = v2_rows(api_get(DATA_API, "/trades", {"user": address, "limit": limit}))
     result = []
     for t in trades:
         try:
             result.append(Trade(
-                market    = t.get("market") or t.get("conditionId") or "",
+                market    = t.get("condition_id") or t.get("market") or t.get("conditionId") or "",
                 side      = (t.get("side") or "").upper(),
                 price     = float(t.get("price") or 0),
                 size      = float(t.get("size")  or 0),
@@ -291,8 +296,9 @@ def fetch_trades(address: str, limit: int = 500) -> list[Trade]:
 
 def fetch_activity(address: str, limit: int = 200) -> list[dict]:
     """Wallet aktivitás (redemptions stb.)"""
-    data = api_get(DATA_API, "/activity", {"user": address, "limit": limit})
-    return data if isinstance(data, list) else []
+    rows = v2_rows(api_get(DATA_API, "/activity", {"user": address, "limit": limit}))
+    # v1 aliases for the consumers below (conditionId, cashAmount)
+    return [{**r, "conditionId": r.get("condition_id"), "cashAmount": r.get("usdc_size")} for r in rows]
 
 def fetch_market_question(condition_id: str) -> str:
     """Piac kérdés lekérése condition_id alapján."""

@@ -18,6 +18,7 @@ const CORS = {
 };
 
 const CLOB = "https://clob.polymarket.com";
+import { DATA_API_V2, v2Rows, v2TradeToV1 } from "@core/polymarket-data-v2.mts";
 const CACHE_TTL = 5 * 60 * 1000; // 5 perc
 
 // ─── Kyle's Lambda becslés ────────────────────────────────────────────────────
@@ -171,8 +172,27 @@ async function fetchTrades(tokenId: string, limit: number) {
   // Public endpoint: /last-trade-price
   // For trade history use Data API /trades with asset filter
   // Data API first (most reliable, has trade history), CLOB last (requires auth)
+  // B84: data-api v1 (`/trades?asset=`) is retired (410); v2 has no token filter, so
+  // resolve the token's condition and keep only this token's rows.
+  try {
+    const tk = await fetch(`${DATA_API_V2}/tokens?token_id=${encodeURIComponent(tokenId)}`, {
+      headers: { "Accept": "application/json" },
+      signal: AbortSignal.timeout(6000),
+    });
+    const cid = tk.ok ? v2Rows(await tk.json())[0]?.condition_id : undefined;
+    if (typeof cid === "string" && cid) {
+      const res = await fetch(`${DATA_API_V2}/trades?condition=${encodeURIComponent(cid)}&limit=${Math.min(limit * 2, 1000)}`, {
+        headers: { "Accept": "application/json" },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) {
+        const rows = v2Rows(await res.json()).filter((r) => r.token_id === tokenId).slice(0, limit).map(v2TradeToV1);
+        if (rows.length > 0) return rows;
+      }
+    }
+  } catch {}
+
   const urls = [
-    `https://data-api.polymarket.com/trades?asset=${encodeURIComponent(tokenId)}&limit=${Math.min(limit, 100)}`,
     `${CLOB}/trades?token_id=${encodeURIComponent(tokenId)}&limit=${limit}`,
     `${CLOB}/last-trade-price?token_id=${encodeURIComponent(tokenId)}`,
   ];

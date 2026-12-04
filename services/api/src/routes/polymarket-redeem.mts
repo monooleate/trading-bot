@@ -23,7 +23,7 @@ const CORS = {
   "Content-Type": "application/json",
 };
 
-const DATA_API = "https://data-api.polymarket.com";
+import { DATA_API_V2, v2PositionToV1, v2Rows } from "@core/polymarket-data-v2.mts";
 
 interface DataApiPosition {
   proxyWallet?: string;
@@ -43,14 +43,15 @@ interface DataApiPosition {
 }
 
 async function fetchPositions(wallet: string): Promise<DataApiPosition[]> {
-  const url = `${DATA_API}/positions?user=${encodeURIComponent(wallet)}&sizeThreshold=0.01&limit=200`;
+  // B84: v1 `/positions` is retired (410). v2 defaults to status=OPEN, so ask for the
+  // claimables explicitly; `filter_amount` replaces `sizeThreshold`.
+  const url = `${DATA_API_V2}/positions?user=${encodeURIComponent(wallet)}&status=REDEEMABLE&filter_amount=0.01&limit=500`;
   const res = await fetch(url, {
     headers: { Accept: "application/json", "User-Agent": "EdgeCalc-Redeem/1.0" },
     signal: AbortSignal.timeout(10000),
   });
   if (!res.ok) throw new Error(`data-api ${res.status}`);
-  const data = await res.json();
-  return Array.isArray(data) ? data : data.positions || [];
+  return v2Rows(await res.json()).map(v2PositionToV1) as DataApiPosition[];
 }
 
 export default async function handler(req: Request, _ctx: Context) {

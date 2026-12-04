@@ -15,7 +15,7 @@ const CORS = {
   "Content-Type": "application/json",
 };
 
-const DATA_API  = "https://data-api.polymarket.com";
+import { DATA_API_V2, v2Rows, v2TradeToV1 } from "@core/polymarket-data-v2.mts";
 const GAMMA_API = "https://gamma-api.polymarket.com";
 
 // Cache TTL-ek
@@ -26,14 +26,16 @@ const TTL = {
 };
 
 // ─── API helpers ──────────────────────────────────────────────────────────────
-async function dataGet(path: string, params: Record<string, string> = {}) {
+// B84: v1 is retired (410). `/trades` and `/activity` rows come back unwrapped from the
+// v2 envelope, with the v1 camelCase aliases (proxyWallet, conditionId, cashAmount, …).
+async function dataGet(path: string, params: Record<string, string> = {}): Promise<any[]> {
   const qs  = Object.keys(params).length ? "?" + new URLSearchParams(params) : "";
-  const res = await fetch(`${DATA_API}${path}${qs}`, {
+  const res = await fetch(`${DATA_API_V2}${path}${qs}`, {
     headers: { "Accept": "application/json" },
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`Data API ${res.status}: ${path}`);
-  return res.json();
+  return v2Rows(await res.json()).map(v2TradeToV1);
 }
 
 // ─── SESSION CLASSIFIER ───────────────────────────────────────────────────────
@@ -459,11 +461,7 @@ async function getLeaderboard(window: string, limit: number) {
   // Strategy: fetch recent global trades, aggregate PnL per wallet.
   try {
     // Get recent high-volume trades
-    const data = await dataGet("/trades", {
-      limit: "500",
-      sortBy: "TIMESTAMP",
-      sortDirection: "DESC",
-    });
+    const data = await dataGet("/trades", { limit: "500" }); // v2 bare feed: newest first
     const trades: any[] = Array.isArray(data) ? data : [];
 
     // Aggregate by proxy wallet

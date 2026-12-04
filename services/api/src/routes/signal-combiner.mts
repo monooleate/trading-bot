@@ -41,7 +41,7 @@ const CORS = {
 
 const GAMMA    = "https://gamma-api.polymarket.com";
 const CLOB     = "https://clob.polymarket.com";
-const DATA_API = "https://data-api.polymarket.com";
+import { DATA_API_V2, v2Rows, v2TradeToV1 } from "@core/polymarket-data-v2.mts";
 const CACHE_TTL = 3 * 60 * 1000;
 
 const SIGNAL_ICS: Record<string, number> = {
@@ -849,11 +849,11 @@ async function getOrderflowSignal(market: MarketInfo): Promise<{ prob: number | 
 async function getApexSignal(market: MarketInfo): Promise<{ prob: number | null; detail: any }> {
   try {
     const tradesRes = await fetch(
-      `${DATA_API}/trades?limit=500&sortBy=TIMESTAMP&sortDirection=DESC`,
+      `${DATA_API_V2}/trades?limit=500`, // B84: v1 retired (410); the bare v2 feed is newest first
       { signal: AbortSignal.timeout(8000) },
     );
     if (!tradesRes.ok) return { prob: null, detail: null };
-    const allTrades: any[] = await tradesRes.json().then(d => Array.isArray(d) ? d : []);
+    const allTrades: any[] = v2Rows(await tradesRes.json()).map(v2TradeToV1);
     if (!allTrades.length) return { prob: null, detail: null };
 
     // Aggregate activity per wallet — total notional + distinct markets.

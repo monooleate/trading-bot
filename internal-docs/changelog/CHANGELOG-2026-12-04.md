@@ -27,6 +27,13 @@
 
 - `data-api.polymarket.com/{trades,positions,value,activity,holders}` → 410 Gone. Érintett: `signal-combiner.mts` (`/trades`), `orderflow-analysis.mts`, `polymarket-redeem.mts`, `apex-wallets.mts`, `apex_wallet_profiler.py`, `polymarket_trade.py`. Mióta, és mit kapott a crypto combiner helyette, élőben még nem ellenőrzött.
 
+### B84 — data-api v1 → v2 (kód kész)
+
+- Új pure adapter [`packages/core/src/polymarket-data-v2.mts`](../../packages/core/src/polymarket-data-v2.mts) + [teszt](../../packages/core/src/polymarket-data-v2.test.mts) (envelope, `data: null`, v1-hibatest negatív kontroll, aliasok).
+- Átírva: `signal-combiner.mts` (csupasz v2 feed), `orderflow-analysis.mts` (`/v2/tokens` → `condition` → token-szűrés), `polymarket-redeem.mts` (`status=REDEEMABLE`), `apex-wallets.mts` (`dataGet` kibontva, `sortBy` el), `apex_wallet_profiler.py` (`/v2`, `time_period`, `v2_rows`), `polymarket_trade.py` (`/v2/value`).
+- Kapu: `tsc` exit 0 · **63/63** teszt · build zöld. Élő füstteszt a v2 ellen mind a hat útvonalon adatot ad.
+- Nyitott: mióta adott 410-et a v1 a boxon (logok) → a combiner apex-jele addig `null` volt (nem hamis jel).
+
 ### Élő állapot
 
-Nem változott: nincs deploy, nincs knob-írás, a box `.env` érintetlen. A recorder élesítése operátor-lépés (`RECORD_MM_REWARD=true` + konténer-újralétrehozás).
+A B82 + B84 a user jóváhagyásával (2026-12-04) a `main`-re ment → CI + deploy a boxra. Knob-írás nincs, a box `.env` érintetlen: a B82 recorder OFF marad, amíg az operátor be nem állítja (`RECORD_MM_REWARD=true` + konténer-újralétrehozás). A B84 a deploy után azonnal él (API route-ok).

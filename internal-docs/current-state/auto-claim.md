@@ -98,7 +98,7 @@ trader mellé.
 
 A `internal-docs/changelog/CHANGELOG-2026-05-08.md` "A.2" szakasz
 implementálta. A scanner a Polymarket Data API-t használja
-(`https://data-api.polymarket.com/positions`), a redeem on-chain hívás
+(`https://data-api.polymarket.com/v2/positions?status=REDEEMABLE`, B84 óta; a v1 410), a redeem on-chain hívás
 mintája a `polymarket_trade.py` (Python script) repo-ban van.
 
 ## Kapcsolódó fájlok

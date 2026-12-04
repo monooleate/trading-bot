@@ -67,10 +67,11 @@ def show_balance(client: ClobClient):
         import urllib.request
         proxy = os.environ.get("POLYMARKET_PROXY_ADDRESS", "")
         if proxy:
-            url = f"https://data-api.polymarket.com/value?user={proxy}"
+            # B84: v1 /value is retired (410); v2 wraps it: {"data": {"value": …}}
+            url = f"https://data-api.polymarket.com/v2/value?user={proxy}"
             with urllib.request.urlopen(url, timeout=5) as r:
-                data = json.loads(r.read())
-            print(f"\n💰 Portfolio értéke: ${data:.2f} USDC")
+                value = float((json.loads(r.read()).get("data") or {}).get("value") or 0)
+            print(f"\n💰 Portfolio értéke: ${value:.2f} USDC")
         else:
             print("[INFO] Wallet address megadásával látható az egyenleg")
     except Exception as e:
