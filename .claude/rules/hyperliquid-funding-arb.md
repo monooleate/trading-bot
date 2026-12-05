@@ -27,3 +27,4 @@ paths:
 - Forward-carry proxy a HL-funding, nem a spread (B31); `frMinSpreadHourly` 0.00005 a nyit-zár churn-sáv ellen.
 - Az F-Arb delta-neutrális: kimarad a crypto-béta capből és a prediction-ledgerből (nincs P(YES)).
 - **Lassú carry (B85b, knob `frSlowCarry`, default 0):** ON → az ÚJ pozíciók a `@core/slow-carry.mts` szabályával nyílnak (csak BTC/ETH forward, 7 napos HL funding-összeg, ≥ 14 nap, kilépés negatív 3 napos összegnél) — a küszöb a B85 `PREREG` 0,40%-os köre, NEM a paper close-díj (~0,69%). A `strategy: "slow-carry"` pozíció a knob későbbi állásától függetlenül a lassú szabállyal zár; HL-adat kiesésnél tart, nem zár.
+- **Slow-carry értesítés:** nyitáskor/záráskor `alertSlowCarry` (Telegram) — csak `strategy: "slow-carry"` pozícióra; token nélkül no-op. A mindig-bent változat (B85-2) MARGINAL lett: ne tedd a paperbe új próba nélkül.

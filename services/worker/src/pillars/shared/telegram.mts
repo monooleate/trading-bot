@@ -85,6 +85,22 @@ export function alertSessionStop(
   return sendMessage(text);
 }
 
+// B85b (2026-12-05): a slow-carry position opens only a few times a year (7-day
+// BTC/ETH funding ≳ 21%/yr), so each open/close is pushed — nobody has to watch
+// the panel for months. No-op when TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID are unset.
+export function alertSlowCarry(
+  paper: boolean,
+  event: "open" | "close",
+  coin: string,
+  detail: string,
+): Promise<boolean> {
+  const tag = paper ? "PAPER" : "LIVE";
+  const head = event === "open" ? "🐢 <b>SLOW CARRY OPEN" : "🏁 <b>SLOW CARRY CLOSED";
+  return sendMessage(`${head} [${tag}]</b>
+${coin}
+${detail}`);
+}
+
 export function alertError(message: string): Promise<boolean> {
   return sendMessage(`⚠️ <b>ERROR</b>\n${message}`);
 }

@@ -229,7 +229,8 @@ A `/trade/bybit/` manual trader + a signal-combiner funding signal-ja.
 ### `TELEGRAM_BOT_TOKEN` 🟡 OPCIONÁLIS
 
 - **Mire való:** Telegram bot token az alarmokhoz (calibration warning,
-  live mode start, session stop, stb.).
+  live mode start, session stop, B85b slow-carry nyitás/zárás, stb.).
+- **Box-állapot (2026-12-05):** NINCS beállítva → minden alert no-op.
 - **Hol használt:** `netlify/functions/auto-trader/shared/config.mts:108`
 - **Default:** üres → alarmok némán droppolódnak (log marad).
 - **Generálás:** @BotFather → /newbot → token.

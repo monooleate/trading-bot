@@ -11,7 +11,7 @@
 //      respecting position count, per-coin uniqueness, and capital cap.
 
 import { log } from "../../shared/logger.mts";
-import { alertError, alertLiveBlocked } from "../../shared/telegram.mts";
+import { alertError, alertLiveBlocked, alertSlowCarry } from "../../shared/telegram.mts";
 import { computeLiveReadiness, shouldForcePaper, type LiveReadinessReport } from "../../shared/live-readiness.mts";
 import type { HlCoin } from "../types.mts";
 import { scanFundings } from "./fr-scanner.mts";
@@ -198,6 +198,12 @@ async function runFundingArbInner(): Promise<any> {
             netPnl:   closeResp.netPnl,
             funding:  pos.accumulatedFunding,
           });
+          if (pos.strategy === "slow-carry") {
+            const days = (nowAge / 86_400_000).toFixed(1);
+            await alertSlowCarry(config.paperMode, "close", pos.coin,
+              `${closeReason}
+Held ${days}d · funding $${pos.accumulatedFunding.toFixed(2)} · net $${(closeResp.netPnl ?? 0).toFixed(2)}`);
+          }
           results.push({ coin: pos.coin, action: "closed", reason: closeReason, netPnl: closeResp.netPnl });
         } else {
           log("ERROR", config.paperMode, { event: "ARB_CLOSE_FAIL", coin: pos.coin, error: closeResp.error });
@@ -504,6 +510,8 @@ async function runFundingArbInner(): Promise<any> {
       }
       if (slowEntry) resp.position.strategy = "slow-carry";
       session = addArbPosition(session, resp.position);
+      if (slowEntry) await alertSlowCarry(config.paperMode, "open", opp.coin, `${slowEntry.reason}
+Size $${sizeUSDC.toFixed(0)} · min hold 14d`);
       openCoinSet.add(opp.coin);
 
       log("ARB_OPEN", config.paperMode, {
