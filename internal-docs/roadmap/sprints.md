@@ -1270,6 +1270,23 @@ A 2026-09-03 teljes audit (5 bot + infra + security) implementált fixei: [chang
 - **B85b — KÓD KÉSZ (2026-12-04):** a paper F-Arb lassú módja a [`frSlowCarry`](../../services/api/src/routes/trader-settings.mts) knob mögött (default 0; env `FR_SLOW_CARRY`). Pure szabály: [`@core/slow-carry.mts`](../../packages/core/src/slow-carry.mts) (+ teszt); HL `fundingHistory` tickenként: [`slow-carry-data.mts`](../../services/worker/src/pillars/hyperliquid/funding-arb/slow-carry-data.mts); bekötés: [`funding-arb/index.mts`](../../services/worker/src/pillars/hyperliquid/funding-arb/index.mts) (1. és 3. kapu, életképesség, `strategy: "slow-carry"` a pozíción, saját kilépés). Lokális paper-tick (memóriában, 2026-12-04): BTC 7 napos HL funding 0,112% → 14 napra 0,22% < 0,80%, ETH 0,33% < 0,80% → most nem nyitna (nyugodt piac). A paper close-díj (~0,69%) szigorúbb, mint a backtest 0,40%-a → a paper alulbecsül.
 - **Bekapcsolva 2026-12-04 ~21:45 UTC** (user-jóváhagyással, deploy `400aee9` után): `frSlowCarry = 1` a runtime override-okban (20 → 21 override, a többi változatlan; trial naplózva). Belépésre ~21%/év feletti 7 napos BTC/ETH fundingnál számíthatunk; a mérés lassú (havi néhány kötés). Élő út B20-függő.
 
+### B85-2 — Mindig-bent carry, out-of-sample helyszíneken (2. próba) 🟡 ELŐREGISZTRÁLVA 2026-12-05
+
+- **Miért:** a B85 diagnosztikában a **mindig-bent** változat jobb volt, mint az előregisztrált szabály (A 8,13%, B 9,20%, nincs negatív év). Ezt az A/B adaton **már láttuk**, ezért ott újra „tesztelni" nem próba, hanem utólagos illesztés. A valódi kérdés: kitart-e ugyanez a szabály **olyan helyszíneken, amelyeket még senki nem nézett**?
+- **Próbaszám:** a lassú-carry családban ez a **2. próba** (B85 = 1).
+- **Előregisztráció (2026-12-05, az első futás ELŐTT rögzítve, nem hangolható):**
+
+<details><summary>A döntési szabály</summary>
+
+- **Szabály:** `rule: "always"` — az ablak első napján belép, nem lép ki; likvidáció után a következő napon újra belép. Minden más paraméter a B85 `PREREG`-é: 0,20%/oldal költség, tőke 1,5 N, újrasúlyozás 1,25×-nél (0,20% × N), likvidáció 1,45×-nél (−0,375 N). BTC + ETH egyenlő súllyal, a spot-láb ára a Binance napi gyertya (mint B85-ben).
+- **C helyszín (out-of-sample):** Bybit USDT-perp (`v5/market/funding/history`, `category=linear`, 8 órás események) short + spot long. Ablak: **2020-06-01** (vagy az első teljes UTC hónap, amelyre mindkét eszközre van Bybit adat + 10 nap előzmény, ha az későbbi) **→ 2026-12-01**.
+- **D helyszín (out-of-sample):** Deribit perpetual (`public/get_funding_rate_history`, órás `interest_1h`) short + spot long. Ablak: **2020-01-01 → 2026-12-01**. (A Deribit perp inverz, coin-margined; a carry-t a funding-ráta közelíti, az inverz kontraktus konvexitását nem modellezzük.)
+- **Verdikt:** ugyanaz, mint B85-ben, helyszínenként (havi hozam, évesített = havi átlag × 12, 90% CI blokk-bootstrappal 3 hónap / 10 000 / seed 42): **PROMISING** = ≥ 4,0%/év ÉS CI alsó > 0 ÉS legrosszabb naptári év ≥ −2%; MARGINAL = > 0; FAIL = ≤ 0. **B85-2 összesített** = PROMISING, ha C ÉS D is az; különben a rosszabb.
+- **Mi következik belőle:** PROMISING → a paper lassú carry „mindig-bent" változata (egy új knob-érték, külön döntés) mérhető; élő út továbbra is B20-függő. MARGINAL/FAIL → a B85b szabály marad, a mindig-bent nem kerül a paperbe; nincs B85-3 ugyanazon az adaton.
+- **Diagnosztika (nem kapu):** a B85 szabály (`carry`) C/D-n; eszközönkénti bontás; a mindig-bent A/B számai referenciaként (ismert).
+
+</details>
+
 ---
 
 ## ✅ Completed sprints (rolling 5 utolsó)
