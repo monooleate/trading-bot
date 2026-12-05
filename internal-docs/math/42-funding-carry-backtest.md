@@ -46,3 +46,19 @@ Az F-Arb paper (2026-09-03 → 11-22) 29 zárt pozíción **+$0,25** fundingot g
 ## 5. Következő lépés
 
 **B85b (kód kész 2026-12-04, `frSlowCarry` knob, default OFF):** a paper F-Arb átállítása a lassú szabályra egy default-OFF knob mögött (csak BTC/ETH, ≥ 14 nap tartás, a reverse/altcoin ág ki), hogy a valódi végrehajtás (töredékes kitöltés, csúszás) is mérhető legyen. Az élő út továbbra is B20-függő (Binance futures-jogosultság, operátor-döntés).
+
+## 6. B85-2 — mindig-bent, out-of-sample (2026-12-05, 2. próba)
+
+A §4/2 pontban látott „mindig bent" előnyt az A/B adaton már ismertük, ezért ott nem lehetett tesztelni. A B85-2 ugyanazt a szabályt (a `PREREG` költségeivel, `rule: "always"`) két **még nem nézett** helyszínen futtatta, előregisztrálva ([sprints B85-2](../roadmap/sprints.md)); kód: [`scripts/backtest-carry-oos.mts`](../../scripts/backtest-carry-oos.mts).
+
+| Helyszín | Ablak | Évesített nettó | 90% CI | Legrosszabb év | Verdikt |
+|---|---|---|---|---|---|
+| C — Bybit USDT-perp + spot | 2020-11 → 2026-11 | **6,55%** | [4,18%; 9,59%] | 1,62% (2026) | PROMISING |
+| D — Deribit perpetual + spot | 2020-01 → 2026-11 | **3,80%** | [1,83%; 5,95%] | **−2,78% (2022)** | MARGINAL |
+
+**B85-2 összesített: MARGINAL** → a mindig-bent nem kerül a paperbe, a B85b szabály marad.
+
+- A Deribit funding tartósan alacsonyabb (BTC ~48% kumulált 7 év alatt vs Bybit ~78% 6 év alatt); ott a 2022-es medvepiac negatív évet ad mindig-bent tartással.
+- A B85 küszöbös szabály diagnosztikaként C-n 6,21%, D-n 2,93%, a legrosszabb éve ~0% mindkettőn: kevesebbet hoz, de a rossz évet kiszűri. Ez a B85b-t támogatja.
+- Bybit ETH: 1 likvidáció (2021-es csúcs, −0,375 N). A 2×-es perp-fedezet ritkán, de megbukik egy +45%-os napi csúcson.
+
